@@ -2,7 +2,6 @@ package com.vinionon.mario64.robot
 
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
-import com.google.android.filament.gltfio.Animator
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
@@ -65,7 +64,7 @@ fun buildRobotVisual(
 
 /** Procura clipes glTF com nomes conhecidos (idle/walk/jump) no modelo. */
 fun detectRobotClips(modelNode: ModelNode): RobotClips? {
-    val animator: Animator = modelNode.modelInstance.asset.animator ?: return null
+    val animator = modelNode.animator
     val count = animator.animationCount
     if (count == 0) return null
     fun find(vararg keys: String): Int? = (0 until count).firstOrNull { i ->

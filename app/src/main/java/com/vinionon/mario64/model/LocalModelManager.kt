@@ -40,58 +40,63 @@ private const val IMPORTED_MODEL_NAME = "imported_model.glb"
 fun importedModelFile(context: Context): File = File(context.filesDir, IMPORTED_MODEL_NAME)
 
 /** Lê o JSON do chunk do GLB (ou o próprio texto do .gltf) e extrai o resumo. */
-fun parseModelInfo(file: File): GlbInfo? = try {
-    val bytes = file.readBytes()
-    val json: String
-    val format: String
-    val isBinary = bytes.size >= 12 && bytes[0] == 'g'.code.toByte() &&
-        bytes[1] == 'l'.code.toByte() && bytes[2] == 'T'.code.toByte() &&
-        bytes[3] == 'F'.code.toByte()
-    if (isBinary) {
-        format = "GLB"
-        val jsonLen =
-            (bytes[12].toInt() and 0xFF) or
-            ((bytes[13].toInt() and 0xFF) shl 8) or
-            ((bytes[14].toInt() and 0xFF) shl 16) or
-            ((bytes[15].toInt() and 0xFF) shl 24)
-        if (20 + jsonLen > bytes.size) return null
-        json = String(bytes, 20, jsonLen, Charsets.UTF_8)
-    } else {
-        format = "glTF"
-        json = String(bytes, Charsets.UTF_8)
+fun parseModelInfo(file: File): GlbInfo? {
+    return try {
+        val bytes = file.readBytes()
+        val json: String
+        val format: String
+        val isBinary = bytes.size >= 12 && bytes[0] == 'g'.code.toByte() &&
+            bytes[1] == 'l'.code.toByte() && bytes[2] == 'T'.code.toByte() &&
+            bytes[3] == 'F'.code.toByte()
+        if (isBinary) {
+            format = "GLB"
+            val jsonLen =
+                (bytes[12].toInt() and 0xFF) or
+                ((bytes[13].toInt() and 0xFF) shl 8) or
+                ((bytes[14].toInt() and 0xFF) shl 16) or
+                ((bytes[15].toInt() and 0xFF) shl 24)
+            if (20 + jsonLen > bytes.size) return null
+            json = String(bytes, 20, jsonLen, Charsets.UTF_8)
+        } else {
+            format = "glTF"
+            json = String(bytes, Charsets.UTF_8)
+        }
+        val obj = JSONObject(json)
+        fun names(key: String): List<String> =
+            obj.optJSONArray(key)?.let { arr ->
+                (0 until arr.length()).mapNotNull {
+                    arr.optJSONObject(it)?.optString("name")?.takeIf { n -> n.isNotBlank() }
+                }
+            } ?: emptyList()
+        GlbInfo(
+            fileSizeBytes = bytes.size.toLong(),
+            format = format,
+            animationNames = names("animations"),
+            meshCount = obj.optJSONArray("meshes")?.length() ?: 0,
+            materialCount = obj.optJSONArray("materials")?.length() ?: 0,
+            textureCount = maxOf(
+                obj.optJSONArray("images")?.length() ?: 0,
+                obj.optJSONArray("textures")?.length() ?: 0
+            ),
+            skinCount = obj.optJSONArray("skins")?.length() ?: 0
+        )
+    } catch (e: Exception) {
+        null
     }
-    val obj = JSONObject(json)
-    fun names(key: String): List<String> =
-        obj.optJSONArray(key)?.let { arr ->
-            (0 until arr.length()).mapNotNull {
-                arr.optJSONObject(it)?.optString("name")?.takeIf { n -> n.isNotBlank() }
-            }
-        } ?: emptyList()
-    GlbInfo(
-        fileSizeBytes = bytes.size.toLong(),
-        format = format,
-        animationNames = names("animations"),
-        meshCount = obj.optJSONArray("meshes")?.length() ?: 0,
-        materialCount = obj.optJSONArray("materials")?.length() ?: 0,
-        textureCount = maxOf(
-            obj.optJSONArray("images")?.length() ?: 0,
-            obj.optJSONArray("textures")?.length() ?: 0
-        ),
-        skinCount = obj.optJSONArray("skins")?.length() ?: 0
-    )
-} catch (e: Exception) {
-    null
 }
 
 /** Copia o modelo escolhido para o armazenamento privado do app (nunca sai do celular). */
-fun importModel(context: Context, uri: Uri): GlbInfo? = try {
-    val dst = importedModelFile(context)
-    context.contentResolver.openInputStream(uri)?.use { input ->
-        dst.outputStream().use { output -> input.copyTo(output) }
-    } ?: return null
-    parseModelInfo(dst)
-} catch (e: Exception) {
-    null
+fun importModel(context: Context, uri: Uri): GlbInfo? {
+    return try {
+        val dst = importedModelFile(context)
+        val input = context.contentResolver.openInputStream(uri) ?: return null
+        input.use { stream ->
+            dst.outputStream().use { output -> stream.copyTo(output) }
+        }
+        parseModelInfo(dst)
+    } catch (e: Exception) {
+        null
+    }
 }
 
 fun removeImportedModel(context: Context) {

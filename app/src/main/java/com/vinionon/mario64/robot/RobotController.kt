@@ -31,11 +31,10 @@ class RobotController(
 
     init {
         val jumpClip = clips?.jump
-        if (jumpClip != null && modelNode != null) {
-            runCatching {
-                val d = modelNode.modelInstance.asset.animator?.getAnimationDuration(jumpClip)
-                if (d != null && d > 0.05f) jumpDuration = d
-            }
+        val node = modelNode
+        if (jumpClip != null && node != null) {
+            val d = runCatching { node.animator.getAnimationDuration(jumpClip) }.getOrNull()
+            if (d != null && d > 0.05f) jumpDuration = d
         }
     }
 

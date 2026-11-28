@@ -37,7 +37,7 @@
 
     <string name="ar_chip_ar">AR • ARCore ativo</string>
     <string name="ar_chip_3d">3D • modo alternativo (sem ARCore)</string>
-    <string name="ar_camera_cfg">Câmera AR: %1$s • %2$s</string>
+    <string name="ar_camera_cfg">Câmera AR: %1$s</string>
     <string name="ar_place_ok">Robô posicionado ✓</string>
     <string name="ar_tap_no_plane">Nenhum plano naquele ponto. Toque numa área com malha branca (superfície detectada).</string>
     <string name="ar_place_error">Falha ao criar o personagem: %1$s</string>

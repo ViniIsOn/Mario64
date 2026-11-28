@@ -365,8 +365,7 @@ private fun ArSceneContent(
                     val cfg: CameraConfig = session.cameraConfig
                     cameraInfo = context.getString(
                         R.string.ar_camera_cfg,
-                        "${cfg.fpsRange.lower}–${cfg.fpsRange.upper} fps",
-                        "${cfg.imageDimensions.width}×${cfg.imageDimensions.height}"
+                        "${cfg.fpsRange.lower}–${cfg.fpsRange.upper} fps"
                     )
                 } catch (e: Exception) {
                     cameraInfo = null

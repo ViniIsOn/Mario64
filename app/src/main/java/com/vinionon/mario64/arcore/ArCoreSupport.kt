@@ -39,13 +39,14 @@ fun rememberArCoreAvailability(): ArCoreStatus {
             when (availability) {
                 ArCoreApk.Availability.SUPPORTED_INSTALLED ->
                     { status = ArCoreStatus.SupportedInstalled; return@LaunchedEffect }
-                ArCoreApk.Availability.SUPPORTED_INSTALLED_NOT_ACKNOWLEDGED,
-                ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED,
-                ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD ->
-                    { status = ArCoreStatus.SupportedNeedsInstall(true); return@LaunchedEffect }
                 ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE ->
                     { status = ArCoreStatus.Unsupported; return@LaunchedEffect }
                 else -> {
+                    // Suportado mas precisa instalar/atualizar o APK do ARCore.
+                    if (availability?.isSupported == true) {
+                        status = ArCoreStatus.SupportedNeedsInstall(true)
+                        return@LaunchedEffect
+                    }
                     attempts++
                     delay(700)
                 }

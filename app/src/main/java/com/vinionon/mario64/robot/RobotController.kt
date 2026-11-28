@@ -4,16 +4,22 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import kotlin.math.atan2
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.cos
 
 /**
- * Movimento do personagem: anda/gira/pula no espaço do anchor/da cena.
+ * Controle do personagem por joystick virtual (relativo à câmera) + pulo.
  *
- * Se o modelo importado tiver clipes glTF reconhecidos ([RobotClips]), os botões
- * tocam os clipes reais; o robô padrão (sem animações no GLB) usa a animação
- * procedural (respiração/balanço/pulo em parábola).
+ * O personagem anda no PLANO DA ÂNCORA em que foi posicionado: o movimento é
+ * horizontal e não sobe degraus nem acompanha pisos irregulares (isso não está
+ * implementado — a altura só muda pelo ajuste manual e pelo pulo).
+ *
+ * Animações: se o modelo tiver clipes glTF reconhecidos (idle/walk/jump), eles são
+ * tocados; troca de clipe é instantânea (a SceneView 2.3.0 não tem crossfade).
+ * Sem clipes, usa a animação procedural (respiração/balanço + pulo em parábola,
+ * que é deslocamento vertical provisório, não animação corporal).
  */
 class RobotController(
     private val rootNode: Node,
@@ -21,13 +27,42 @@ class RobotController(
     private val clips: RobotClips? = null
 ) {
 
-    enum class Mode { IDLE, WALK, JUMP }
+    /** Entrada do joystick: -1..1 (forward = para cima no joystick). */
+    private var inputForward = 0.0f
+    private var inputStrafe = 0.0f
+
+    /** Base da câmera no plano horizontal (vetores normalizados), atualizada por frame. */
+    private var camForwardX = 0.0f
+    private var camForwardZ = -1.0f
+    private var camRightX = 1.0f
+    private var camRightZ = 0.0f
+
+    /** Ajuste manual de altura em metros (persiste ao mover/girar; aplicado sempre). */
+    var heightOffsetMeters: Float = 0.0f
+        set(value) {
+            field = value.coerceIn(-1.0f, 1.0f)
+        }
 
     private var mode = Mode.IDLE
-    private var modeBeforeJump = Mode.IDLE
-
     private var currentClipIndex: Int? = null
     private var jumpDuration = PROCEDURAL_JUMP_SECONDS
+    private var jumpProgress = -1.0f // <0 = não está pulando
+
+    /** Direção atual (graus em torno de Y). 0 graus = olhando para +Z. */
+    private var headingDegrees = 0.0f
+    private var targetHeadingDegrees = 0.0f
+
+    private var phase = 0.0f
+    private var x = 0.0f
+    private var z = 0.0f
+    private var lastNanos: Long? = null
+
+    val isWalking: Boolean get() = mode == Mode.WALK
+    val hasRealWalkClip: Boolean get() = clips?.walk != null && modelNode != null
+    val hasRealJumpClip: Boolean get() = clips?.jump != null && modelNode != null
+    val hasRealIdleClip: Boolean get() = clips?.idle != null && modelNode != null
+
+    private enum class Mode { IDLE, WALK }
 
     init {
         val jumpClip = clips?.jump
@@ -38,26 +73,26 @@ class RobotController(
         }
     }
 
-    /** Direção atual (graus em torno de Y). 0 graus = olhando para +Z. */
-    private var headingDegrees = 0.0f
-    private var targetHeadingDegrees = 0.0f
+    /** Chamado pelo joystick (valores -1..1; 0,0 = parado). */
+    fun setJoystickInput(forward: Float, strafe: Float) {
+        inputForward = forward.coerceIn(-1.0f, 1.0f)
+        inputStrafe = strafe.coerceIn(-1.0f, 1.0f)
+    }
 
-    private var jumpProgress = 0.0f
-    private var phase = 0.0f
-    private var x = 0.0f
-    private var z = 0.0f
-    private var lastNanos: Long? = null
+    /** Atualiza a base da câmera (vetores horizontais normalizados) para o frame. */
+    fun setCameraBasis(forwardX: Float, forwardZ: Float, rightX: Float, rightZ: Float) {
+        camForwardX = forwardX
+        camForwardZ = forwardZ
+        camRightX = rightX
+        camRightZ = rightZ
+    }
 
-    val isWalking: Boolean get() = mode == Mode.WALK
-    val hasRealWalkClip: Boolean get() = clips?.walk != null && modelNode != null
-
-    private fun playClip(index: Int?, loop: Boolean) {
+    private fun playClip(index: Int, loop: Boolean) {
         val node = modelNode ?: return
-        val target = index ?: return
-        if (currentClipIndex == target) return
+        if (currentClipIndex == index) return
         currentClipIndex?.let { runCatching { node.stopAnimation(it) } }
-        runCatching { node.playAnimation(target, 1.0f, loop) }
-        currentClipIndex = target
+        runCatching { node.playAnimation(index, 1.0f, loop) }
+        currentClipIndex = index
     }
 
     private fun stopClips() {
@@ -65,23 +100,10 @@ class RobotController(
         currentClipIndex = null
     }
 
-    /** Alterna caminhada; retorna true se ficou andando. */
-    fun toggleWalk(): Boolean {
-        mode = if (mode == Mode.WALK) Mode.IDLE else Mode.WALK
-        return mode == Mode.WALK
-    }
-
     fun jump() {
-        if (mode != Mode.JUMP) {
-            modeBeforeJump = mode
+        if (jumpProgress < 0.0f) {
             jumpProgress = 0.0f
-            mode = Mode.JUMP
         }
-    }
-
-    /** Gira suavemente (graus; positivos giram para a direita vista de cima). */
-    fun turn(degrees: Float) {
-        targetHeadingDegrees += degrees
     }
 
     /** Deve ser chamado uma vez por frame (onFrame / onSessionUpdated). */
@@ -92,50 +114,73 @@ class RobotController(
         val dt = ((now - last) / 1_000_000_000.0).coerceIn(0.0, 0.05).toFloat()
         phase += dt
 
-        // Curva leve constante enquanto anda: o personagem não "foge" da área visível.
-        if (mode == Mode.WALK) targetHeadingDegrees += 20.0f * dt
+        val mag = kotlin.math.sqrt(inputForward * inputForward + inputStrafe * inputStrafe)
+            .coerceAtMost(1.0f)
+        val moving = mag > 0.08f
 
-        // Aproximação suave até o rumo alvo (giro animado).
+        var dirX = 0.0f
+        var dirZ = 0.0f
+        var dirLen = 0.0f
+        if (moving) {
+            // Direção no mundo = forward*entrada + right*entrada (só plano horizontal).
+            dirX = camForwardX * inputForward + camRightX * inputStrafe
+            dirZ = camForwardZ * inputForward + camRightZ * inputStrafe
+            dirLen = kotlin.math.sqrt(dirX * dirX + dirZ * dirZ)
+            if (dirLen > 0.0001f) {
+                targetHeadingDegrees = Math.toDegrees(atan2(dirX.toDouble(), dirZ.toDouble()))
+                    .toFloat()
+            }
+            mode = Mode.WALK
+        } else {
+            mode = Mode.IDLE
+        }
+
+        // Aproximação suave até o rumo alvo.
         val turnDelta = targetHeadingDegrees - headingDegrees
-        val maxTurn = 240.0f * dt
+        val maxTurn = 300.0f * dt
         headingDegrees += turnDelta.coerceIn(-maxTurn, maxTurn)
 
-        var y = 0.0f
+        // Movimento proporcional à intensidade do joystick.
+        if (moving && dirLen > 0.0001f) {
+            val speed = MAX_SPEED * mag
+            x += dirX / dirLen * speed * dt
+            z += dirZ / dirLen * speed * dt
+        }
+
+        // Altura: ajuste manual + pulo (volta exatamente ao chão ajustado).
+        var y = heightOffsetMeters
         var roll = 0.0f
-        when (mode) {
-            Mode.IDLE -> {
-                val idleClip = clips?.idle
-                if (idleClip != null) {
-                    playClip(idleClip, loop = true)
-                } else {
-                    y = 0.010f * sin(phase * 2.0f)
-                }
+        if (jumpProgress >= 0.0f) {
+            val jumpClip = clips?.jump
+            if (jumpClip != null) {
+                playClip(jumpClip, loop = false)
+            } else {
+                val t = jumpProgress
+                y += JUMP_HEIGHT * 4.0f * t * (1.0f - t)
             }
-            Mode.WALK -> {
+            jumpProgress += dt / jumpDuration
+            if (jumpProgress >= 1.0f) {
+                if (clips?.jump != null) stopClips()
+                jumpProgress = -1.0f
+            }
+        }
+
+        // Animação de pernas/corpo conforme estado.
+        if (jumpProgress < 0.0f) {
+            if (mode == Mode.WALK) {
                 val walkClip = clips?.walk
                 if (walkClip != null) {
                     playClip(walkClip, loop = true)
                 } else {
-                    y = 0.022f * abs(sin(phase * 8.0f))
+                    y += 0.022f * abs(sin(phase * 8.0f))
                     roll = 4.0f * sin(phase * 8.0f)
                 }
-                val headingRad = Math.toRadians(headingDegrees.toDouble()).toFloat()
-                val speed = 0.30f // m/s
-                x += speed * dt * sin(headingRad)
-                z += speed * dt * cos(headingRad)
-            }
-            Mode.JUMP -> {
-                val jumpClip = clips?.jump
-                if (jumpClip != null) {
-                    playClip(jumpClip, loop = false)
+            } else {
+                val idleClip = clips?.idle
+                if (idleClip != null) {
+                    playClip(idleClip, loop = true)
                 } else {
-                    y = JUMP_HEIGHT * 4.0f * jumpProgress * (1.0f - jumpProgress)
-                }
-                jumpProgress += dt / jumpDuration
-                if (jumpProgress >= 1.0f) {
-                    if (jumpClip != null) stopClips()
-                    jumpProgress = 0.0f
-                    mode = modeBeforeJump
+                    y += 0.010f * sin(phase * 2.0f)
                 }
             }
         }
@@ -145,7 +190,8 @@ class RobotController(
     }
 
     companion object {
-        const val JUMP_HEIGHT = 0.20f // metros
+        const val JUMP_HEIGHT = 0.22f // metros
         const val PROCEDURAL_JUMP_SECONDS = 0.8f
+        const val MAX_SPEED = 0.8f // m/s com joystick no máximo
     }
 }

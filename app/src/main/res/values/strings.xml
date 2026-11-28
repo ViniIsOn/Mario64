@@ -63,6 +63,13 @@
     <string name="viewer_missing_textures">texturas ausentes — veja o aviso na tela inicial</string>
     <string name="viewer_use_in_ar">Usar em AR</string>
 
+    <string name="adjust_open">Ajustes</string>
+    <string name="adjust_title">Ajustes do personagem</string>
+    <string name="adjust_height">Altura: %1$.2f m (corrige afundamento/flutuação)</string>
+    <string name="adjust_size">Tamanho: ×%1$.2f</string>
+    <string name="adjust_brightness">Brilho do personagem: ×%1$.2f</string>
+    <string name="adjust_note">Altura: modelos convertidos podem ter origem/pose diferente — ajuste até os pés tocarem a malha do chão. Brilho: muda a luz sobre o personagem (luz de preenchimento), não a imagem da câmera. Os ajustes continuam valendo ao mover, girar ou recolocar.</string>
+
     <string name="viewer_hint">Arraste para orbitar • Pinça para zoom • Botões movem o personagem</string>
     <string name="viewer_title">Prévia 3D (modo alternativo)</string>
 </resources>

@@ -16,19 +16,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +49,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ar.core.ArCoreApk
-import com.google.ar.core.CameraConfig
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.TrackingFailureReason
@@ -56,6 +60,7 @@ import com.vinionon.mario64.robot.RobotController
 import com.vinionon.mario64.robot.RobotVisual
 import com.vinionon.mario64.robot.buildRobotVisual
 import com.vinionon.mario64.robot.detectRobotClips
+import com.vinionon.mario64.ui.VirtualJoystick
 import io.github.sceneview.ar.ARScene
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
@@ -86,6 +91,8 @@ private sealed interface PlaceStatus {
     data object NoPlane : PlaceStatus
     data class Failed(val message: String) : PlaceStatus
 }
+
+private const val BASE_LIGHT_INTENSITY = 120_000.0f
 
 @Composable
 fun ArScreen(
@@ -118,8 +125,6 @@ fun ArScreen(
         }
     }
 
-    // Quando a Activity volta ao primeiro plano (ex.: após instalar o ARCore pela Play),
-    // tentamos de novo.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycle) {
@@ -130,7 +135,6 @@ fun ArScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    // Fluxo oficial do ARCore: requestInstall mostra o diálogo de instalação se necessário.
     LaunchedEffect(hasCameraPermission, resumeTick, attemptTick) {
         if (hasCameraPermission && activity != null && phase != ArCorePhase.Ready) {
             try {
@@ -143,18 +147,12 @@ fun ArScreen(
                         phase = ArCorePhase.Preparing
                     }
                     else ->
-                        phase = ArCorePhase.Error(
-                            context.getString(R.string.ar_error_generic)
-                        )
+                        phase = ArCorePhase.Error(context.getString(R.string.ar_error_generic))
                 }
             } catch (_: UnavailableArcoreNotInstalledException) {
-                phase = ArCorePhase.Error(
-                    context.getString(R.string.ar_error_needs_install)
-                )
+                phase = ArCorePhase.Error(context.getString(R.string.ar_error_needs_install))
             } catch (_: UnavailableDeviceNotCompatibleException) {
-                phase = ArCorePhase.Error(
-                    context.getString(R.string.ar_error_unsupported)
-                )
+                phase = ArCorePhase.Error(context.getString(R.string.ar_error_unsupported))
             } catch (e: Exception) {
                 phase = ArCorePhase.Error(
                     e.message ?: context.getString(R.string.ar_error_generic)
@@ -162,6 +160,12 @@ fun ArScreen(
             }
         }
     }
+
+    // Ajustes persistentes (mantidos ao recolocar o personagem).
+    var heightMeters by remember { mutableFloatStateOf(0.0f) }
+    var sizeFactor by remember { mutableFloatStateOf(1.0f) }
+    var brightnessFactor by remember { mutableFloatStateOf(1.0f) }
+    var showAdjust by remember { mutableStateOf(false) }
 
     when {
         !hasCameraPermission -> PermissionRationale(
@@ -172,7 +176,16 @@ fun ArScreen(
         phase is ArCorePhase.Ready -> ArSceneContent(
             onBack = onBack,
             onOpenViewer = onOpenViewer,
-            selectedModel = selectedModel
+            selectedModel = selectedModel,
+            heightMeters = heightMeters,
+            sizeFactor = sizeFactor,
+            brightnessFactor = brightnessFactor,
+            onHeightChange = { heightMeters = it },
+            onSizeChange = { sizeFactor = it },
+            onBrightnessChange = { brightnessFactor = it },
+            showAdjust = showAdjust,
+            onShowAdjust = { showAdjust = true },
+            onDismissAdjust = { showAdjust = false }
         )
         phase is ArCorePhase.Error -> ErrorScreen(
             message = (phase as ArCorePhase.Error).message,
@@ -290,10 +303,70 @@ private fun ErrorScreen(
 }
 
 @Composable
+private fun AdjustDialog(
+    heightMeters: Float,
+    sizeFactor: Float,
+    brightnessFactor: Float,
+    onHeightChange: (Float) -> Unit,
+    onSizeChange: (Float) -> Unit,
+    onBrightnessChange: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.adjust_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(stringResource(R.string.adjust_height, heightMeters))
+                Slider(
+                    value = heightMeters,
+                    onValueChange = onHeightChange,
+                    valueRange = -0.5f..0.5f
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.adjust_size, sizeFactor))
+                Slider(
+                    value = sizeFactor,
+                    onValueChange = onSizeChange,
+                    valueRange = 0.3f..2.5f
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.adjust_brightness, brightnessFactor))
+                Slider(
+                    value = brightnessFactor,
+                    onValueChange = onBrightnessChange,
+                    valueRange = 0.2f..3.0f
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.adjust_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
+        }
+    )
+}
+
+@Composable
 private fun ArSceneContent(
     onBack: () -> Unit,
     onOpenViewer: () -> Unit,
-    selectedModel: SelectedModel
+    selectedModel: SelectedModel,
+    heightMeters: Float,
+    sizeFactor: Float,
+    brightnessFactor: Float,
+    onHeightChange: (Float) -> Unit,
+    onSizeChange: (Float) -> Unit,
+    onBrightnessChange: (Float) -> Unit,
+    showAdjust: Boolean,
+    onShowAdjust: () -> Unit,
+    onDismissAdjust: () -> Unit
 ) {
     val context = LocalContext.current
     val engine = rememberEngine()
@@ -302,23 +375,55 @@ private fun ArSceneContent(
     val childNodes = rememberNodes()
     val view = rememberView(engine)
     val collisionSystem = rememberCollisionSystem(view)
+    val mainLightNode = rememberMainLightNode(engine) {
+        intensity = BASE_LIGHT_INTENSITY * brightnessFactor
+    }
 
     var planeRenderer by remember { mutableStateOf(true) }
     var trackingFailureReason by remember { mutableStateOf<TrackingFailureReason?>(null) }
     var frame by remember { mutableStateOf<Frame?>(null) }
     var robot by remember { mutableStateOf<RobotController?>(null) }
-    var walking by remember { mutableStateOf(false) }
     var planeDetected by remember { mutableStateOf(false) }
     var placeStatus by remember { mutableStateOf<PlaceStatus?>(null) }
     var cameraInfo by remember { mutableStateOf<String?>(null) }
     var placedAnchorNode by remember { mutableStateOf<AnchorNode?>(null) }
+    var placedModelNode by remember { mutableStateOf<io.github.sceneview.node.ModelNode?>(null) }
+    var baseScale by remember { mutableStateOf<Float?>(null) }
 
-    // Mensagens transitórias desaparecem depois de alguns segundos.
+    // Aplica o brilho (luz de preenchimento do PERSONAGEM; não altera a câmera).
+    LaunchedEffect(mainLightNode, brightnessFactor) {
+        mainLightNode.intensity = BASE_LIGHT_INTENSITY * brightnessFactor
+    }
+
+    // Tamanho do modelo (fator sobre a escala base do carregamento), reativo ao slider.
+    LaunchedEffect(placedModelNode, baseScale, sizeFactor) {
+        val node = placedModelNode
+        val bs = baseScale ?: return@LaunchedEffect
+        if (node != null) {
+            node.scale = io.github.sceneview.math.Scale(bs * sizeFactor, bs * sizeFactor, bs * sizeFactor)
+        }
+    }
+
     LaunchedEffect(placeStatus) {
         if (placeStatus != null) {
             delay(4000)
             placeStatus = null
         }
+    }
+
+    if (showAdjust) {
+        AdjustDialog(
+            heightMeters = heightMeters,
+            sizeFactor = sizeFactor,
+            brightnessFactor = brightnessFactor,
+            onHeightChange = {
+                onHeightChange(it)
+                robot?.heightOffsetMeters = it
+            },
+            onSizeChange = { onSizeChange(it) },
+            onBrightnessChange = onBrightnessChange,
+            onDismiss = onDismissAdjust
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -329,9 +434,7 @@ private fun ArSceneContent(
             view = view,
             modelLoader = modelLoader,
             collisionSystem = collisionSystem,
-            // Escolhe a configuração de câmera com maior exposição possível:
-            // configs de FPS mais baixo permitem tempo de exposição maior (imagem
-            // mais clara em ambiente escuro). ARCore não expõe exposição manual.
+            // Configuração de câmera com maior tempo de exposição possível (≤30 fps).
             sessionCameraConfig = { session ->
                 try {
                     session.supportedCameraConfigs
@@ -355,14 +458,11 @@ private fun ArSceneContent(
             },
             cameraNode = cameraNode,
             planeRenderer = planeRenderer,
-            mainLightNode = rememberMainLightNode(engine) {
-                // Luz direta forte: sem ela o modelo ficaria quase preto no AR.
-                intensity = 120_000.0f
-            },
+            mainLightNode = mainLightNode,
             onTrackingFailureChanged = { trackingFailureReason = it },
             onSessionCreated = { session ->
                 try {
-                    val cfg: CameraConfig = session.cameraConfig
+                    val cfg = session.cameraConfig
                     cameraInfo = context.getString(
                         R.string.ar_camera_cfg,
                         "${cfg.fpsRange.lower}–${cfg.fpsRange.upper} fps"
@@ -376,6 +476,20 @@ private fun ArSceneContent(
                 if (!planeDetected && updatedFrame.getUpdatedPlanes().isNotEmpty()) {
                     planeDetected = true
                 }
+                // Base da câmera no plano horizontal (frente e direita), para o
+                // joystick ser relativo à sua visão. Só componentes X/Z.
+                val camPose = updatedFrame.camera.pose
+                val z = camPose.zAxis // zAxis aponta PARA TRÁS da câmera
+                val x = camPose.xAxis
+                var fx = -z[0]
+                var fz = -z[2]
+                var rx = x[0]
+                var rz = x[2]
+                val fLen = kotlin.math.sqrt(fx * fx + fz * fz)
+                val rLen = kotlin.math.sqrt(rx * rx + rz * rz)
+                if (fLen > 0.0001f) { fx /= fLen; fz /= fLen }
+                if (rLen > 0.0001f) { rx /= rLen; rz /= rLen }
+                robot?.setCameraBasis(fx, fz, rx, rz)
                 robot?.update()
             },
             onGestureListener = rememberOnGestureListener(
@@ -387,7 +501,7 @@ private fun ArSceneContent(
                         if (hit == null) {
                             placeStatus = PlaceStatus.NoPlane
                         } else {
-                            hit.createAnchorOrNull()?.let { anchor ->
+                                    hit.createAnchorOrNull()?.let { anchor ->
                                 planeRenderer = false
                                 try {
                                     val visual: RobotVisual =
@@ -396,12 +510,15 @@ private fun ArSceneContent(
                                     anchorNode.addChildNode(visual.root)
                                     childNodes += anchorNode
                                     placedAnchorNode = anchorNode
-                                    robot = RobotController(
+                                    placedModelNode = visual.modelNode
+                                    baseScale = visual.modelNode.scale.x
+                                    val controller = RobotController(
                                         rootNode = visual.root,
                                         modelNode = visual.modelNode,
                                         clips = detectRobotClips(visual.modelNode)
                                     )
-                                    walking = false
+                                    controller.heightOffsetMeters = heightMeters
+                                    robot = controller
                                     placeStatus = PlaceStatus.Placed
                                 } catch (e: Exception) {
                                     placeStatus = PlaceStatus.Failed(
@@ -429,7 +546,6 @@ private fun ArSceneContent(
                 .padding(4.dp)
         ) { Text(stringResource(R.string.ar_use_3d), color = Color.White) }
 
-        // Badge: informa qual modo está realmente em uso.
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -441,10 +557,7 @@ private fun ArSceneContent(
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier
-                    .background(
-                        Color(0xCC, 0x35, 0x35, 0xAA),
-                        RoundedCornerShape(12.dp)
-                    )
+                    .background(Color(0xCC, 0x35, 0x35, 0xAA), RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -499,11 +612,27 @@ private fun ArSceneContent(
             }
         }
 
+        if (robot != null && selectedModel.isImported && selectedModel.missingExternals.isNotEmpty()) {
+            Text(
+                text = stringResource(
+                    R.string.home_missing_textures,
+                    selectedModel.missingExternals.size,
+                    selectedModel.missingExternals.take(3).joinToString(", ")
+                ),
+                color = Color(0xFFFFD48A),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 130.dp, start = 48.dp, end = 48.dp)
+            )
+        }
+
         if (robot == null) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp),
+                    .padding(start = 24.dp, end = 24.dp, bottom = 56.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (selectedModel.isImported && selectedModel.missingExternals.isNotEmpty()) {
@@ -527,24 +656,27 @@ private fun ArSceneContent(
                 )
             }
         } else {
-            Row(
+            // Joystick na parte inferior esquerda.
+            VirtualJoystick(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .align(Alignment.BottomStart)
+                    .padding(start = 20.dp, bottom = 20.dp),
+                onChange = { fwd, strafe -> robot?.setJoystickInput(fwd, strafe) }
+            )
+
+            // Lado direito: Pular (grande) + Ajustes + Recolocar.
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = { walking = robot?.toggleWalk() == true }) {
-                    Text(
-                        stringResource(
-                            if (walking) R.string.control_stop else R.string.control_walk
-                        )
-                    )
-                }
                 Button(onClick = { robot?.jump() }) {
                     Text(stringResource(R.string.control_jump))
                 }
-                Button(onClick = { robot?.turn(90.0f) }) {
-                    Text(stringResource(R.string.control_turn))
+                OutlinedButton(onClick = onShowAdjust) {
+                    Text(stringResource(R.string.adjust_open))
                 }
                 OutlinedButton(onClick = {
                     placedAnchorNode?.let { node ->
@@ -552,8 +684,9 @@ private fun ArSceneContent(
                         childNodes.remove(node)
                     }
                     placedAnchorNode = null
+                    placedModelNode = null
                     robot = null
-                    walking = false
+                    baseScale = null
                     planeRenderer = true
                 }) { Text(stringResource(R.string.control_replace)) }
             }

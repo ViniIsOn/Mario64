@@ -9,7 +9,37 @@ para **telefone comum** (sem headset).
 > (CC0)** gerado por código em `tools/make_robot_glb.py` (validado com o glTF-Validator
 > oficial do Khronos: 0 erros, 0 avisos).
 
-## Novidades da v0.3.0 (build CI verde; testes do usuário pendentes)
+## Novidades da v0.4.0 (build CI verde; teste do usuário pendente)
+
+1. **Joystick virtual (lado inferior esquerdo)** substitui os botões Andar/Girar:
+   arrastar move o personagem na direção escolhida **relativa à câmera** (cima =
+   afastar de você, baixo = vir na sua direção, esquerda/direita seguem a visão),
+   com velocidade proporcional à intensidade; soltar = parar; o personagem vira
+   para onde anda. Multitouch: **Pular** segue no lado direito e funciona junto.
+   Só plano horizontal — o personagem **não sobe degraus nem acompanha pisos
+   irregulares** (não implementado; ele anda no plano da âncora em que foi colocado).
+2. **Ajustes (botão "Ajustes")**: sliders de **Altura** (−0,5 a +0,5 m — corrige
+   afundamento/flutuação de modelos convertidos com origem/pose diferente),
+   **Tamanho** (×0,3–×2,5) e **Brilho do personagem** (×0,2–×3,0 — luz de
+   preenchimento só sobre o modelo; **não** altera a imagem da câmera). Os ajustes
+   persistem ao mover, girar e recolocar.
+3. **Luz**: confirmado no código da lib que o ARSceneView **multiplica** a luz do
+   personagem pela estimativa de luz do ARCore a cada frame — em ambientes escuros o
+   modelo fica escuro junto. O slider de brilho escala essa luz base. A estimativa de
+   ambiente (ENVIRONMENTAL_HDR) segue ativa para o modelo acompanhar a iluminação
+   real da sala.
+4. **Câmera escura**: sem mudança de API do ARCore disponível para exposição manual —
+   mantida a escolha de configuração ≤30 fps (mais luz por quadro) e o FPS exibido.
+   Compare com o app de câmera comum no MESMO local iluminado e com a lente livre.
+5. **Animações**: se o modelo tiver clipes com nomes conhecidos, joystick parado =
+   clipe idle, andando = clipe de caminhada, Pular = clipe de salto. Transição entre
+   clipes é instantânea (a SceneView 2.3.0 não tem crossfade). Sem clipes, animação
+   procedural + deslocamento vertical provisório no pulo (não é animação corporal).
+   O modelo do usuário ainda precisa ser verificado — os arquivos do Drive não são
+   acessíveis deste ambiente; anexe-os no chat para análise de esqueleto/animações
+   e das "formas estranhas".
+
+## v0.3.0
 
 1. **Erro ENOENT resolvido (causa confirmada no código)**: o `ModelLoader` do SceneView
    resolve texturas externas relativas à pasta do modelo e **lança exceção** quando
@@ -91,21 +121,22 @@ Workflow **Android APK** no GitHub Actions (`.github/workflows/android.yml`), ro
 push. Baixe o artifact `robo-ar-proto-debug-apk` da execução mais recente.
 Build local (JDK 17): `./gradlew assembleDebug`.
 
-## Roteiro de teste no Moto G24 Power (v0.3.0)
+## Roteiro de teste no Moto G24 Power (v0.4.0)
 
-1. Instale o APK v0.3.0 e confira a tela inicial.
+1. Instale o APK v0.4.0 e confira a tela inicial.
 2. Importe o **ZIP** do modelo (não só o GLB): o app extrai modelo + texturas juntos.
    Se aparecer aviso de texturas ausentes, a lista diz exatamente quais faltam.
-3. Abra a **Prévia 3D**: gire/amplie e veja se o personagem está inteiro e com
-   texturas. Compare com a prévia do site de conversão — diferenças apontam para o
-   conversor, não para o app. Me diga o que aparecer (ou me envie o GLB anexado aqui
-   para eu analisar a deformação).
-4. **Usar em AR** (botão na prévia) ou "Abrir modo AR": veja o chip
-   "AR • ARCore ativo" e "Câmera AR: …fps".
-5. **Câmera escura**: teste num local bem iluminado, lente livre, e compare com o
-   app de câmera comum. Me diga se melhorou em relação à v0.2.0.
-6. Toque no chão: o personagem deve aparecer mesmo se faltar textura (com aviso).
-   As mensagens diferenciam "sem plano" x "falha ao criar".
+3. Abra a **Prévia 3D**: teste o **joystick** (inferior esquerdo) e **Pular**
+   (inferior direito); use **Ajustes** para altura/tamanho/brilho até os pés
+   ficarem no chão.
+4. **Usar em AR** (botão na prévia) ou "Abrir modo AR": toque no chão e confira
+   o posicionamento; se os pés afundarem, abra **Ajustes → Altura**.
+5. Joystick no AR: cima afasta de você, baixo traz na sua direção; teste multitouch
+   (joystick + Pular juntos) e se o personagem vira para onde anda.
+6. **Câmera escura**: compare com o app de câmera comum no MESMO local bem
+   iluminado, lente livre; use Ajustes → Brilho para o personagem, não para a câmera.
+7. Animações: repare no que a Prévia 3D diz sobre clipes do modelo (idle/walk/jump
+   reais × animação procedural).
 
 ## Sobre o modelo do Mario (direitos)
 

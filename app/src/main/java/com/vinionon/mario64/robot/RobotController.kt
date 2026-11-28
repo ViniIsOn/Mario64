@@ -2,27 +2,44 @@ package com.vinionon.mario64.robot
 
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Animação procedural do robô (o GLB não tem animações esqueléticas):
- * idle com "respiração", caminhada com balanço e pulo em parábola.
+ * Movimento do personagem: anda/gira/pula no espaço do anchor/da cena.
  *
- * O [RobotController] move o nó "raiz" do robô (wrapper) dentro do espaço do
- * anchor/da cena; o modelo em si fica intocado (gestos de editar continuam
- * funcionando sobre o [io.github.sceneview.node.ModelNode] filho).
+ * Se o modelo importado tiver clipes glTF reconhecidos ([RobotClips]), os botões
+ * tocam os clipes reais; o robô padrão (sem animações no GLB) usa a animação
+ * procedural (respiração/balanço/pulo em parábola).
  */
-class RobotController(private val rootNode: Node) {
+class RobotController(
+    private val rootNode: Node,
+    private val modelNode: ModelNode? = null,
+    private val clips: RobotClips? = null
+) {
 
     enum class Mode { IDLE, WALK, JUMP }
 
     private var mode = Mode.IDLE
     private var modeBeforeJump = Mode.IDLE
 
-    /** Direção atual (graus em torno de Y). 0 graus = robô olhando para +Z. */
+    private var currentClipIndex: Int? = null
+    private var jumpDuration = PROCEDURAL_JUMP_SECONDS
+
+    init {
+        val jumpClip = clips?.jump
+        if (jumpClip != null && modelNode != null) {
+            runCatching {
+                val d = modelNode.modelInstance.asset.animator?.getAnimationDuration(jumpClip)
+                if (d != null && d > 0.05f) jumpDuration = d
+            }
+        }
+    }
+
+    /** Direção atual (graus em torno de Y). 0 graus = olhando para +Z. */
     private var headingDegrees = 0.0f
     private var targetHeadingDegrees = 0.0f
 
@@ -33,6 +50,21 @@ class RobotController(private val rootNode: Node) {
     private var lastNanos: Long? = null
 
     val isWalking: Boolean get() = mode == Mode.WALK
+    val hasRealWalkClip: Boolean get() = clips?.walk != null && modelNode != null
+
+    private fun playClip(index: Int?, loop: Boolean) {
+        val node = modelNode ?: return
+        val target = index ?: return
+        if (currentClipIndex == target) return
+        currentClipIndex?.let { runCatching { node.stopAnimation(it) } }
+        runCatching { node.playAnimation(target, 1.0f, loop) }
+        currentClipIndex = target
+    }
+
+    private fun stopClips() {
+        currentClipIndex?.let { idx -> runCatching { modelNode?.stopAnimation(idx) } }
+        currentClipIndex = null
+    }
 
     /** Alterna caminhada; retorna true se ficou andando. */
     fun toggleWalk(): Boolean {
@@ -48,7 +80,7 @@ class RobotController(private val rootNode: Node) {
         }
     }
 
-    /** Gira suavemente (graus; valores positivos giram para a direita vista de cima). */
+    /** Gira suavemente (graus; positivos giram para a direita vista de cima). */
     fun turn(degrees: Float) {
         targetHeadingDegrees += degrees
     }
@@ -61,7 +93,7 @@ class RobotController(private val rootNode: Node) {
         val dt = ((now - last) / 1_000_000_000.0).coerceIn(0.0, 0.05).toFloat()
         phase += dt
 
-        // Curva leve constante enquanto anda: o robô não "foge" da área visível.
+        // Curva leve constante enquanto anda: o personagem não "foge" da área visível.
         if (mode == Mode.WALK) targetHeadingDegrees += 20.0f * dt
 
         // Aproximação suave até o rumo alvo (giro animado).
@@ -73,25 +105,38 @@ class RobotController(private val rootNode: Node) {
         var roll = 0.0f
         when (mode) {
             Mode.IDLE -> {
-                y = 0.010f * sin(phase * 2.0f)
+                val idleClip = clips?.idle
+                if (idleClip != null) {
+                    playClip(idleClip, loop = true)
+                } else {
+                    y = 0.010f * sin(phase * 2.0f)
+                }
             }
             Mode.WALK -> {
+                val walkClip = clips?.walk
+                if (walkClip != null) {
+                    playClip(walkClip, loop = true)
+                } else {
+                    y = 0.022f * abs(sin(phase * 8.0f))
+                    roll = 4.0f * sin(phase * 8.0f)
+                }
                 val headingRad = Math.toRadians(headingDegrees.toDouble()).toFloat()
                 val speed = 0.30f // m/s
                 x += speed * dt * sin(headingRad)
                 z += speed * dt * cos(headingRad)
-                y = 0.022f * abs(sin(phase * 8.0f))
-                roll = 4.0f * sin(phase * 8.0f)
             }
             Mode.JUMP -> {
-                jumpProgress += dt / 0.8f
-                if (jumpProgress >= 1.0f) {
-                    mode = modeBeforeJump
-                    jumpProgress = 0.0f
+                val jumpClip = clips?.jump
+                if (jumpClip != null) {
+                    playClip(jumpClip, loop = false)
                 } else {
-                    val t = jumpProgress
-                    // Parábola com pico em t = 0.5.
-                    y = JUMP_HEIGHT * 4.0f * t * (1.0f - t)
+                    y = JUMP_HEIGHT * 4.0f * jumpProgress * (1.0f - jumpProgress)
+                }
+                jumpProgress += dt / jumpDuration
+                if (jumpProgress >= 1.0f) {
+                    if (jumpClip != null) stopClips()
+                    jumpProgress = 0.0f
+                    mode = modeBeforeJump
                 }
             }
         }
@@ -102,5 +147,6 @@ class RobotController(private val rootNode: Node) {
 
     companion object {
         const val JUMP_HEIGHT = 0.20f // metros
+        const val PROCEDURAL_JUMP_SECONDS = 0.8f
     }
 }

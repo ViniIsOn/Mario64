@@ -31,8 +31,26 @@
     <string name="control_walk">Andar</string>
     <string name="control_stop">Parar</string>
     <string name="control_jump">Pular</string>
-    <string name="control_turn">Girar</string>
+    <string name="control_turn">Girar →</string>
+    <string name="control_turn_left">← Girar</string>
     <string name="control_replace">Recolocar</string>
+
+    <string name="ar_chip_ar">AR • ARCore ativo</string>
+    <string name="ar_chip_3d">3D • modo alternativo (sem ARCore)</string>
+    <string name="ar_camera_cfg">Câmera AR: %1$s • %2$s</string>
+    <string name="ar_place_ok">Robô posicionado ✓</string>
+    <string name="ar_tap_no_plane">Nenhum plano naquele ponto. Toque numa área com malha branca (superfície detectada).</string>
+    <string name="ar_place_error">Falha ao criar o personagem: %1$s</string>
+    <string name="ar_tip_light">Dica: a câmera do AR não usa a exposição automática do app de câmera comum. Prefira ambientes bem iluminados.</string>
+
+    <string name="home_import">Importar modelo local (.glb / .gltf)</string>
+    <string name="home_remove_model">Remover modelo importado (voltar ao robô)</string>
+    <string name="home_import_note">O arquivo fica apenas no armazenamento privado do app — este app não tem permissão de internet, nada é enviado para fora do celular. Use somente modelos que você tem direito de usar.</string>
+    <string name="home_model_default">Modelo em uso: robô padrão (CC0, sem animações glTF — usa animação procedural)</string>
+    <string name="home_model_imported">Modelo importado: %1$s, %2$s • %3$d malhas • %4$d texturas • animações: %5$s</string>
+    <string name="home_no_animations">nenhuma (os botões usarão animação procedural)</string>
+    <string name="home_import_ok">Modelo importado para o armazenamento do app.</string>
+    <string name="home_import_fail">Não foi possível ler esse arquivo como GLB/glTF.</string>
 
     <string name="viewer_hint">Arraste para orbitar • Pinça para zoom • Botões movem o robô</string>
     <string name="viewer_title">Robô 3D (modo sem AR)</string>

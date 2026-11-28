@@ -1,20 +1,25 @@
 package com.vinionon.mario64.viewer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,9 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vinionon.mario64.R
+import com.vinionon.mario64.model.SelectedModel
 import com.vinionon.mario64.robot.RobotController
 import com.vinionon.mario64.robot.buildFloorNode
-import com.vinionon.mario64.robot.buildRobotNode
+import com.vinionon.mario64.robot.buildRobotVisual
+import com.vinionon.mario64.robot.detectRobotClips
 import io.github.sceneview.Scene
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
@@ -33,23 +40,40 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberNodes
 
 /**
  * Modo 3D sem câmera: funciona em qualquer aparelho (inclusive os sem ARCore),
  * com os mesmos controles do modo AR.
  */
 @Composable
-fun ViewerScreen(onBack: () -> Unit) {
+fun ViewerScreen(onBack: () -> Unit, selectedModel: SelectedModel) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
 
-    val childNodes = rememberNodes {
-        add(buildRobotNode(engine, modelLoader))
-        add(buildFloorNode(engine, materialLoader))
+    val visual = remember(selectedModel) {
+        try {
+            buildRobotVisual(engine, modelLoader, selectedModel)
+        } catch (e: Exception) {
+            // Modelo importado ilegível: volta ao robô padrão para não travar o app.
+            buildRobotVisual(engine, modelLoader, SelectedModel.DEFAULT)
+        }
     }
-    val robot = remember(childNodes) { RobotController(childNodes.first()) }
+    val childNodes = remember(visual) {
+        buildList {
+            add(visual.root)
+            add(buildFloorNode(engine, materialLoader))
+        }.toMutableStateList()
+    }
+    DisposableEffect(visual) {
+        onDispose {
+            childNodes.forEach { runCatching { it.destroy() } }
+            childNodes.clear()
+        }
+    }
+    val robot = remember(visual) {
+        RobotController(visual.root, visual.modelNode, detectRobotClips(visual.modelNode))
+    }
     var walking by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -79,14 +103,23 @@ fun ViewerScreen(onBack: () -> Unit) {
                 .padding(4.dp)
         ) { Text(stringResource(R.string.ar_exit)) }
 
-        Text(
-            text = stringResource(R.string.viewer_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
+        Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 12.dp)
-        )
+                .padding(top = 8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.ar_chip_3d),
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .background(
+                        Color(0xCC, 0x14, 0x53, 0x53),
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
 
         Text(
             text = stringResource(R.string.viewer_hint),
@@ -106,11 +139,20 @@ fun ViewerScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(onClick = { walking = robot.toggleWalk() }) {
-                Text(stringResource(if (walking) R.string.control_stop else R.string.control_walk))
+                Text(
+                    stringResource(
+                        if (walking) R.string.control_stop else R.string.control_walk
+                    )
+                )
             }
-            Button(onClick = { robot.jump() }) { Text(stringResource(R.string.control_jump)) }
+            Button(onClick = { robot.jump() }) {
+                Text(stringResource(R.string.control_jump))
+            }
             Button(onClick = { robot.turn(90.0f) }) {
                 Text(stringResource(R.string.control_turn))
+            }
+            OutlinedButton(onClick = { robot.turn(-90.0f) }) {
+                Text(stringResource(R.string.control_turn_left))
             }
         }
     }

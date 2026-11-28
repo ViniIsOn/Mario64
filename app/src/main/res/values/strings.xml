@@ -1,10 +1,11 @@
 <resources>
     <string name="app_name">Robô AR Proto</string>
 
-    <string name="home_title">Robô AR Proto</string>
-    <string name="home_subtitle">Protótipo Android inspirado no Mario64MR (Lucas Martinic) — coloque um personagem 3D sobre superfícies reais via câmera, ou veja o robô em 3D puro.</string>
+    <string name="home_title">Personagem AR Proto</string>
+    <string name="home_subtitle">Protótipo Android inspirado no Mario64MR (Lucas Martinic) — coloque um personagem 3D sobre superfícies reais via câmera, ou confira a prévia 3D.</string>
     <string name="home_open_ar">Abrir modo AR (câmera)</string>
-    <string name="home_open_viewer">Ver robô em 3D (sem câmera)</string>
+    <string name="home_open_viewer">Prévia 3D (sem câmera)</string>
+    <string name="home_open_preview">Prévia 3D do modelo importado</string>
     <string name="home_arcore_checking">Verificando suporte a ARCore…</string>
     <string name="home_arcore_installed">ARCore: suportado e instalado neste dispositivo.</string>
     <string name="home_arcore_needs_install">ARCore: suportado, mas os Google Play Services for AR precisam ser instalados/atualizados ao entrar no modo AR.</string>
@@ -26,7 +27,7 @@
 
     <string name="ar_hint_scan">Aponte o celular para o chão bem iluminado…</string>
     <string name="ar_hint_tap">Superfície detectada! Toque na tela para posicionar o robô.</string>
-    <string name="ar_hint_placed">Robô posicionado. Use os botões abaixo.</string>
+    <string name="ar_hint_placed">Personagem posicionado. Use os botões abaixo.</string>
 
     <string name="control_walk">Andar</string>
     <string name="control_stop">Parar</string>
@@ -36,22 +37,32 @@
     <string name="control_replace">Recolocar</string>
 
     <string name="ar_chip_ar">AR • ARCore ativo</string>
-    <string name="ar_chip_3d">3D • modo alternativo (sem ARCore)</string>
+    <string name="ar_chip_3d">Prévia 3D • modo alternativo (sem ARCore)</string>
     <string name="ar_camera_cfg">Câmera AR: %1$s</string>
-    <string name="ar_place_ok">Robô posicionado ✓</string>
+    <string name="ar_place_ok">Personagem posicionado ✓</string>
     <string name="ar_tap_no_plane">Nenhum plano naquele ponto. Toque numa área com malha branca (superfície detectada).</string>
     <string name="ar_place_error">Falha ao criar o personagem: %1$s</string>
-    <string name="ar_tip_light">Dica: a câmera do AR não usa a exposição automática do app de câmera comum. Prefira ambientes bem iluminados.</string>
+    <string name="ar_tip_light">Sobre a câmera escura: o ARCore expõe automaticamente, mas com prioridades de rastreamento — as opções do app se limitam a escolher configurações de menor FPS (mais luz por quadro). Para comparar com o app de câmera comum, teste num local bem iluminado e sem cobrir a lente.</string>
 
-    <string name="home_import">Importar modelo local (.glb / .gltf)</string>
-    <string name="home_remove_model">Remover modelo importado (voltar ao robô)</string>
+    <string name="home_import">Importar modelo (GLB / glTF / ZIP)</string>
+    <string name="home_remove_model">Remover modelo importado (voltar ao robô padrão)</string>
     <string name="home_import_note">O arquivo fica apenas no armazenamento privado do app — este app não tem permissão de internet, nada é enviado para fora do celular. Use somente modelos que você tem direito de usar.</string>
-    <string name="home_model_default">Modelo em uso: robô padrão (CC0, sem animações glTF — usa animação procedural)</string>
-    <string name="home_model_imported">Modelo importado: %1$s, %2$s • %3$d malhas • %4$d texturas • animações: %5$s</string>
+    <string name="home_model_default">Personagem em uso: robô padrão (CC0, sem animações glTF — usa animação procedural)</string>
+    <string name="home_model_imported">Personagem: %1$s • %2$s, %3$s • %4$d malhas • %5$d texturas • animações: %6$s</string>
     <string name="home_no_animations">nenhuma (os botões usarão animação procedural)</string>
-    <string name="home_import_ok">Modelo importado para o armazenamento do app.</string>
-    <string name="home_import_fail">Não foi possível ler esse arquivo como GLB/glTF.</string>
+    <string name="home_import_ok">Importado: %1$s (armazenamento privado do app)</string>
+    <string name="home_import_fail_title">Importação</string>
+    <string name="home_import_unsupported">Formato não suportado (.%1$s). O renderizador só aceita glTF 2.0: use GLB, glTF ou ZIP contendo GLB/glTF + texturas.</string>
+    <string name="home_missing_textures">Atenção: %1$d arquivo(s) referenciado(s) pelo modelo não foi(ram) importado(s) (ex.: %2$s). O modelo aparece sem essas texturas. Se você tem um ZIP com modelo + texturas, importe o ZIP inteiro.</string>
+    <string name="home_choose_model">Modelos encontrados</string>
+    <string name="home_fbx_title">FBX não suportado</string>
+    <string name="home_fbx_message">O arquivo %1$s está em formato FBX, que o renderizador (Filament/glTFio) não abre. Converta para GLB com texturas embutidas (ex.: Blender: importar FBX → exportar glTF 2.0 + GLB + Embutir imagens) e importe aqui. O app detecta o FBX, mas isso não é suporte ao formato.</string>
 
-    <string name="viewer_hint">Arraste para orbitar • Pinça para zoom • Botões movem o robô</string>
-    <string name="viewer_title">Robô 3D (modo sem AR)</string>
+    <string name="viewer_no_animations">sem animações glTF detectadas — botões usam animação procedural</string>
+    <string name="viewer_animations">animações do modelo: %1$s</string>
+    <string name="viewer_missing_textures">texturas ausentes — veja o aviso na tela inicial</string>
+    <string name="viewer_use_in_ar">Usar em AR</string>
+
+    <string name="viewer_hint">Arraste para orbitar • Pinça para zoom • Botões movem o personagem</string>
+    <string name="viewer_title">Prévia 3D (modo alternativo)</string>
 </resources>

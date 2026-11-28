@@ -3,6 +3,7 @@ package com.vinionon.mario64.viewer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,11 +43,11 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 
 /**
- * Modo 3D sem câmera: funciona em qualquer aparelho (inclusive os sem ARCore),
- * com os mesmos controles do modo AR.
+ * Prévia 3D sem câmera: serve para conferir o personagem (girar/ampliar) antes
+ * de usá-lo no AR, e é o modo alternativo para aparelhos sem ARCore.
  */
 @Composable
-fun ViewerScreen(onBack: () -> Unit, selectedModel: SelectedModel) {
+fun ViewerScreen(onBack: () -> Unit, onUseInAr: () -> Unit, selectedModel: SelectedModel) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -121,6 +122,40 @@ fun ViewerScreen(onBack: () -> Unit, selectedModel: SelectedModel) {
             )
         }
 
+        // Nome do personagem + informação de animações
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = 96.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = selectedModel.displayName,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White
+            )
+            if (selectedModel.isImported && selectedModel.info != null) {
+                val anims = selectedModel.info.animationNames
+                Text(
+                    text = if (anims.isEmpty()) {
+                        stringResource(R.string.viewer_no_animations)
+                    } else {
+                        stringResource(R.string.viewer_animations, anims.take(4).joinToString(", "))
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+            if (selectedModel.missingExternals.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.viewer_missing_textures),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFFD48A)
+                )
+            }
+        }
+
         Text(
             text = stringResource(R.string.viewer_hint),
             style = MaterialTheme.typography.bodySmall,
@@ -150,6 +185,9 @@ fun ViewerScreen(onBack: () -> Unit, selectedModel: SelectedModel) {
             }
             Button(onClick = { robot.turn(90.0f) }) {
                 Text(stringResource(R.string.control_turn))
+            }
+            Button(onClick = onUseInAr) {
+                Text(stringResource(R.string.viewer_use_in_ar))
             }
             OutlinedButton(onClick = { robot.turn(-90.0f) }) {
                 Text(stringResource(R.string.control_turn_left))

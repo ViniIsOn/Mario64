@@ -9,3 +9,8 @@
 .cxx
 local.properties
 app/build
+
+# Arquivos privados do usuário (modelos/texturas de personagens) — NUNCA publicar.
+/private_models/
+*.fbx
+app/src/main/assets/models/imported/

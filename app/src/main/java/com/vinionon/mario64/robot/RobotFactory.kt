@@ -2,6 +2,7 @@ package com.vinionon.mario64.robot
 
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
+import com.google.android.filament.gltfio.Animator
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
@@ -10,11 +11,13 @@ import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import com.vinionon.mario64.model.SelectedModel
+import com.vinionon.mario64.model.resolveResourceFile
+import java.nio.ByteBuffer
 
 /** GLB original (CC0) gerado por tools/make_robot_glb.py — nenhum asset da Nintendo. */
 const val ROBOT_MODEL_FILE = "models/robot.glb"
 
-/** Altura desejada do robô padrão em metros. */
+/** Altura desejada do personagem padrão em metros. */
 const val ROBOT_SIZE_METERS = 0.45f
 
 /** Altura desejada do modelo importado em metros (ajustável por pinça). */
@@ -42,11 +45,19 @@ fun buildRobotVisual(
     selected: SelectedModel = SelectedModel.DEFAULT
 ): RobotVisual {
     val root = Node(engine = engine)
-    val useImported = selected.isImported && selected.file != null && selected.info != null
+    val useImported = selected.isImported && selected.file != null && selected.dir != null
     val modelNode = if (useImported) {
         // Modelo importado: desliga o autoAnimate para o controlador escolher o clipe.
+        // O resolutor lê texturas/.bin relativos à pasta do modelo e devolve null para
+        // os que faltam (sem crash: o modelo aparece, a UI avisa sobre as texturas).
         ModelNode(
-            modelInstance = modelLoader.createModelInstance(selected.file!!),
+            modelInstance = modelLoader.createModelInstance(
+                selected.file!!
+            ) { resourceFileName ->
+                resolveResourceFile(selected.dir!!, resourceFileName)?.let { f ->
+                    ByteBuffer.wrap(f.readBytes())
+                }
+            },
             autoAnimate = false,
             scaleToUnits = IMPORTED_SIZE_METERS,
             centerOrigin = Position(x = 0.0f, y = -1.0f, z = 0.0f)

@@ -9,7 +9,39 @@ para **telefone comum** (sem headset).
 > (CC0)** gerado por código em `tools/make_robot_glb.py` (validado com o glTF-Validator
 > oficial do Khronos: 0 erros, 0 avisos).
 
-## Novidades da v0.2.0 (testada em CI; validação no aparelho pendente)
+## Novidades da v0.3.0 (build CI verde; testes do usuário pendentes)
+
+1. **Erro ENOENT resolvido (causa confirmada no código)**: o `ModelLoader` do SceneView
+   resolve texturas externas relativas à pasta do modelo e **lança exceção** quando
+   falta um arquivo (`File(file.parent, resourceFile).readBuffer()`). O GLB convertido
+   do usuário referencia texturas externas (ex.: `mario_overalls_button.png`) que não
+   foram importadas. Agora o app: (a) lista os arquivos externos que o GLB/glTF
+   referencia (`images[]`/`buffers[]` do JSON interno); (b) avisa exatamente quais
+   faltam antes/depois de importar; (c) usa um resolutor que **não quebra** — o
+   personagem aparece sem as texturas ausentes, com aviso na tela; (d) ao importar um
+   **ZIP**, extrai modelo + texturas + .bin juntos, preservando caminhos relativos.
+2. **Importação por ZIP (segura e local)**: seletor de arquivos do Android aceita
+   GLB, glTF e ZIP. Extração com bloqueio de path traversal (`../`), limites
+   (500 arquivos, 150 MB totais, 100 MB por arquivo), ignora `__MACOSX`/ocultos.
+   Se o ZIP tiver vários modelos, um seletor permite escolher; se não houver
+   GLB/glTF, o erro lista o que havia no ZIP. FBX é **detectado e explicado como
+   não suportado** (Filament renderiza apenas glTF 2.0) — a alternativa prática é
+   converter para GLB com texturas embutidas (Blender/FBX2glTF no PC).
+3. **Prévia 3D antes do AR**: o modo "Prévia 3D" (sem câmera) mostra o personagem
+   importado com órbita/zoom, nome do modelo, animações detectadas e botão
+   "Usar em AR". Compare a prévia do app (Filament) com a prévia do site de
+   conversão: se divergirem, o problema é do conversor/visualizador do site.
+4. **Interface**: textos trocados de "robô" para "personagem"/"modelo importado",
+   badges de modo mantidos ("AR • ARCore ativo" x "Prévia 3D • modo alternativo
+   (sem ARCore)").
+5. **Câmera escura**: mantida a escolha de configuração com FPS ≤ 30 (mais luz por
+   quadro) e exibição do FPS escolhido. Redação corrigida: o ARCore **usa** exposição
+   automática, mas com prioridades de rastreamento; a API pública não expõe controle
+   manual de exposição, e a alavanca disponível é a configuração de câmera. O usuário
+   deve comparar com o app de câmera comum **num local bem iluminado e com a lente
+   livre** (a captura anterior tinha dedos sobre a câmera).
+
+## v0.2.0
 
 1. **Câmera escura (mitigação)**: o modo AR agora escolhe, entre as configurações que o
    ARCore oferece, uma com **até 30 fps** (tempo de exposição maior → imagem mais clara).
@@ -59,19 +91,21 @@ Workflow **Android APK** no GitHub Actions (`.github/workflows/android.yml`), ro
 push. Baixe o artifact `robo-ar-proto-debug-apk` da execução mais recente.
 Build local (JDK 17): `./gradlew assembleDebug`.
 
-## Roteiro de teste no Moto G24 Power (v0.2.0)
+## Roteiro de teste no Moto G24 Power (v0.3.0)
 
-1. Instale o APK v0.2.0 e compare a tela inicial (status do ARCore).
-2. **Modo 3D** primeiro: verifica controles e o badge "3D • modo alternativo".
-3. **Importar modelo local**: escolha seu GLB; confira na tela inicial o resumo
-   (formato/tamanho/malhas/texturas/animações). Se não aparecer, o arquivo não é um
-   GLB/glTF válido.
-4. **Modo AR**: veja o chip "AR • ARCore ativo" e a linha "Câmera AR: …fps".
-5. Compare o brilho do feed com a v0.1 no mesmo ambiente. Se ainda escuro: teste em
-   ambiente bem iluminado — é uma limitação do ARCore, não do app.
-6. Toque no chão: se nada aparecer, leia a mensagem de diagnóstico (ela diferencia
-   "sem plano naquele ponto" de "falha ao criar o personagem").
-7. Andar/Pular: com modelo importado com animações, os clipes reais devem tocar.
+1. Instale o APK v0.3.0 e confira a tela inicial.
+2. Importe o **ZIP** do modelo (não só o GLB): o app extrai modelo + texturas juntos.
+   Se aparecer aviso de texturas ausentes, a lista diz exatamente quais faltam.
+3. Abra a **Prévia 3D**: gire/amplie e veja se o personagem está inteiro e com
+   texturas. Compare com a prévia do site de conversão — diferenças apontam para o
+   conversor, não para o app. Me diga o que aparecer (ou me envie o GLB anexado aqui
+   para eu analisar a deformação).
+4. **Usar em AR** (botão na prévia) ou "Abrir modo AR": veja o chip
+   "AR • ARCore ativo" e "Câmera AR: …fps".
+5. **Câmera escura**: teste num local bem iluminado, lente livre, e compare com o
+   app de câmera comum. Me diga se melhorou em relação à v0.2.0.
+6. Toque no chão: o personagem deve aparecer mesmo se faltar textura (com aviso).
+   As mensagens diferenciam "sem plano" x "falha ao criar".
 
 ## Sobre o modelo do Mario (direitos)
 

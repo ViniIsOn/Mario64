@@ -500,15 +500,32 @@ private fun ArSceneContent(
         }
 
         if (robot == null) {
-            Text(
-                text = stringResource(R.string.ar_tip_light),
-                color = Color.White,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
-            )
+                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (selectedModel.isImported && selectedModel.missingExternals.isNotEmpty()) {
+                    Text(
+                        text = stringResource(
+                            R.string.home_missing_textures,
+                            selectedModel.missingExternals.size,
+                            selectedModel.missingExternals.take(3).joinToString(", ")
+                        ),
+                        color = Color(0xFFFFD48A),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text(
+                    text = stringResource(R.string.ar_tip_light),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+            }
         } else {
             Row(
                 modifier = Modifier

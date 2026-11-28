@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,9 +31,14 @@ import androidx.compose.ui.unit.dp
 import com.vinionon.mario64.ar.ArScreen
 import com.vinionon.mario64.arcore.ArCoreStatus
 import com.vinionon.mario64.arcore.rememberArCoreAvailability
-import com.vinionon.mario64.model.importModel
+import com.vinionon.mario64.model.Candidate
+import com.vinionon.mario64.model.ImportResult
+import com.vinionon.mario64.model.SelectedModel
+import com.vinionon.mario64.model.chooseModel
+import com.vinionon.mario64.model.importFromUri
+import com.vinionon.mario64.model.listModelCandidates
 import com.vinionon.mario64.model.rememberSelectedModel
-import com.vinionon.mario64.model.removeImportedModel
+import com.vinionon.mario64.model.removeImported
 import com.vinionon.mario64.viewer.ViewerScreen
 import java.util.Locale
 
@@ -57,6 +64,7 @@ fun AppRoot() {
         )
         Screen.Viewer -> ViewerScreen(
             onBack = { screen = Screen.Home },
+            onUseInAr = { screen = Screen.Ar },
             selectedModel = selectedModel
         )
     }
@@ -68,9 +76,24 @@ private fun formatBytes(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
+private fun candidateSummary(candidate: Candidate): String {
+    val info = candidate.info
+    return if (info == null) {
+        candidate.displayName
+    } else {
+        val anims = if (info.animationNames.isEmpty()) {
+            "sem animações glTF"
+        } else {
+            "animações: ${info.animationNames.take(6).joinToString(", ")}"
+        }
+        "${candidate.displayName} • ${info.format}, ${formatBytes(info.fileSizeBytes)}, " +
+            "${info.meshCount} malhas, ${info.textureCount} texturas, $anims"
+    }
+}
+
 @Composable
 private fun HomeScreen(
-    selectedModel: com.vinionon.mario64.model.SelectedModel,
+    selectedModel: SelectedModel,
     onModelChanged: () -> Unit,
     onOpenAr: () -> Unit,
     onOpenViewer: () -> Unit
@@ -78,19 +101,110 @@ private fun HomeScreen(
     val arStatus = rememberArCoreAvailability()
     val context = LocalContext.current
 
+    var chooserCandidates by remember { mutableStateOf<List<Candidate>?>(null) }
+    var fbxNotice by remember { mutableStateOf<String?>(null) }
+    var failureNotice by remember { mutableStateOf<String?>(null) }
+
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            val info = importModel(context, uri)
-            onModelChanged()
-            Toast.makeText(
-                context,
-                if (info != null) context.getString(R.string.home_import_ok)
-                else context.getString(R.string.home_import_fail),
-                Toast.LENGTH_LONG
-            ).show()
+            when (val result = importFromUri(context, uri)) {
+                is ImportResult.Single -> {
+                    onModelChanged()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.home_import_ok, result.candidate.displayName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                is ImportResult.ZipMultiple -> {
+                    onModelChanged()
+                    chooserCandidates = result.candidates
+                    if (result.fbxFiles.isNotEmpty()) {
+                        fbxNotice = result.fbxFiles.joinToString(", ")
+                    }
+                }
+                is ImportResult.FbxUnsupported -> {
+                    fbxNotice = result.fileName
+                }
+                is ImportResult.Unsupported -> {
+                    failureNotice = context.getString(
+                        R.string.home_import_unsupported, result.detected
+                    )
+                }
+                is ImportResult.Failure -> {
+                    failureNotice = result.reason
+                    onModelChanged()
+                }
+            }
         }
+    }
+
+    if (chooserCandidates != null) {
+        var selectedPath by remember(chooserCandidates) {
+            mutableStateOf(
+                chooserCandidates!!.firstOrNull()?.file?.absolutePath ?: ""
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { chooserCandidates = null },
+            title = { Text(stringResource(R.string.home_choose_model)) },
+            text = {
+                Column {
+                    chooserCandidates!!.forEach { candidate ->
+                        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = selectedPath == candidate.file.absolutePath,
+                                onClick = { selectedPath = candidate.file.absolutePath }
+                            )
+                            Text(
+                                candidateSummary(candidate),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val chosen = chooserCandidates!!.firstOrNull {
+                        it.file.absolutePath == selectedPath
+                    }
+                    if (chosen != null && chooseModel(context, chosen)) {
+                        onModelChanged()
+                    }
+                    chooserCandidates = null
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { chooserCandidates = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (fbxNotice != null) {
+        AlertDialog(
+            onDismissRequest = { fbxNotice = null },
+            title = { Text(stringResource(R.string.home_fbx_title)) },
+            text = { Text(stringResource(R.string.home_fbx_message, fbxNotice!!)) },
+            confirmButton = {
+                TextButton(onClick = { fbxNotice = null }) { Text(stringResource(android.R.string.ok)) }
+            }
+        )
+    }
+
+    if (failureNotice != null) {
+        AlertDialog(
+            onDismissRequest = { failureNotice = null },
+            title = { Text(stringResource(R.string.home_import_fail_title)) },
+            text = { Text(failureNotice!!) },
+            confirmButton = {
+                TextButton(onClick = { failureNotice = null }) { Text(stringResource(android.R.string.ok)) }
+            }
+        )
     }
 
     val arEnabled: Boolean
@@ -136,7 +250,7 @@ private fun HomeScreen(
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             text = statusText,
             style = MaterialTheme.typography.bodySmall,
@@ -149,39 +263,68 @@ private fun HomeScreen(
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onOpenViewer) {
-            Text(stringResource(R.string.home_open_viewer))
+            Text(
+                if (selectedModel.isImported) stringResource(R.string.home_open_preview)
+                else stringResource(R.string.home_open_viewer)
+            )
         }
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = if (selectedModel.isImported && selectedModel.info != null) {
-                val info = selectedModel.info
-                val anims = if (info.animationNames.isEmpty()) {
-                    stringResource(R.string.home_no_animations)
-                } else {
-                    info.animationNames.take(8).joinToString(", ")
-                }
-                stringResource(
+
+        // Personagem em uso
+        if (selectedModel.isImported && selectedModel.info != null) {
+            val info = selectedModel.info
+            val anims = if (info.animationNames.isEmpty()) {
+                stringResource(R.string.home_no_animations)
+            } else {
+                info.animationNames.take(8).joinToString(", ")
+            }
+            Text(
+                text = stringResource(
                     R.string.home_model_imported,
+                    selectedModel.displayName,
                     info.format,
                     formatBytes(info.fileSizeBytes),
                     info.meshCount,
                     info.textureCount,
                     anims
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (selectedModel.missingExternals.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        R.string.home_missing_textures,
+                        selectedModel.missingExternals.size,
+                        selectedModel.missingExternals.take(4).joinToString(", ")
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.error
                 )
-            } else {
-                stringResource(R.string.home_model_default)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.home_model_default),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { importLauncher.launch(arrayOf("*/*")) }
         ) { Text(stringResource(R.string.home_import)) }
+        if (selectedModel.isImported && listModelCandidates(context).size > 1) {
+            TextButton(onClick = {
+                chooserCandidates = listModelCandidates(context)
+            }) { Text(stringResource(R.string.home_choose_model)) }
+        }
         if (selectedModel.isImported) {
             TextButton(onClick = {
-                removeImportedModel(context)
+                removeImported(context)
                 onModelChanged()
             }) { Text(stringResource(R.string.home_remove_model)) }
         }

@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fundo -->
+    <path android:fillColor="#1E6E78" android:pathData="M0,0h108v108h-108z" />
+    <!-- Corpo -->
+    <path android:fillColor="#2DA0AA" android:pathData="M30,40h48v40h-48z" />
+    <!-- Pernas -->
+    <path android:fillColor="#1E6E78" android:pathData="M36,80h12v14h-12z" />
+    <path android:fillColor="#1E6E78" android:pathData="M60,80h12v14h-12z" />
+    <!-- Pés -->
+    <path android:fillColor="#F58C28" android:pathData="M32,92h18v6h-18z" />
+    <path android:fillColor="#F58C28" android:pathData="M58,92h18v6h-18z" />
+    <!-- Cabeça -->
+    <path android:fillColor="#2DA0AA" android:pathData="M34,20h40v20h-40z" />
+    <!-- Viseira -->
+    <path android:fillColor="#232330" android:pathData="M38,24h32v10h-32z" />
+    <!-- Olhos -->
+    <path android:fillColor="#FFFFFF" android:pathData="M46,27a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M56,27a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <!-- Antena -->
+    <path android:fillColor="#1E6E78" android:pathData="M52,10h4v10h-4z" />
+    <path android:fillColor="#FF5A5A" android:pathData="M50,5a4,4 0 1,0 8,0a4,4 0 1,0 -8,0" />
+    <!-- Barriga -->
+    <path android:fillColor="#FAF4DC" android:pathData="M40,50h28v18h-28z" />
+</vector>

@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">Robô AR Proto</string>
+
+    <string name="home_title">Robô AR Proto</string>
+    <string name="home_subtitle">Protótipo Android inspirado no Mario64MR (Lucas Martinic) — coloque um personagem 3D sobre superfícies reais via câmera, ou veja o robô em 3D puro.</string>
+    <string name="home_open_ar">Abrir modo AR (câmera)</string>
+    <string name="home_open_viewer">Ver robô em 3D (sem câmera)</string>
+    <string name="home_arcore_checking">Verificando suporte a ARCore…</string>
+    <string name="home_arcore_installed">ARCore: suportado e instalado neste dispositivo.</string>
+    <string name="home_arcore_needs_install">ARCore: suportado, mas os Google Play Services for AR precisam ser instalados/atualizados ao entrar no modo AR.</string>
+    <string name="home_arcore_unsupported">ARCore: não suportado neste dispositivo. Use o modo 3D sem câmera.</string>
+    <string name="home_arcore_unknown">ARCore: não foi possível verificar agora (sem internet?). O modo AR tentará instalar/verificar ao abrir.</string>
+    <string name="home_footer">Projeto de fã, sem vínculo com a Nintendo. Sem nenhum arquivo da Nintendo incluído.</string>
+
+    <string name="ar_permission_title">Permissão de câmera</string>
+    <string name="ar_permission_message">O modo AR usa a câmera para detectar o chão e posicionar o robô. Nada é gravado ou enviado para a internet.</string>
+    <string name="ar_permission_retry">Permitir câmera</string>
+    <string name="ar_preparing">Preparando ARCore (Google Play Services for AR)…</string>
+    <string name="ar_error_generic">Não foi possível iniciar o AR neste dispositivo.</string>
+    <string name="ar_error_needs_install">Os Google Play Services for AR (ARCore) não estão instalados ou estão desatualizados neste aparelho. Instale/atualize pelo app da Play Store e tente de novo.</string>
+    <string name="ar_error_unsupported">Este aparelho não é suportado pelo ARCore. Use o modo 3D sem câmera — tem os mesmos controles.</string>
+    <string name="ar_error_retry">Tentar de novo</string>
+    <string name="ar_back">Voltar</string>
+    <string name="ar_exit">Sair</string>
+    <string name="ar_use_3d">Usar modo 3D</string>
+
+    <string name="ar_hint_scan">Aponte o celular para o chão bem iluminado…</string>
+    <string name="ar_hint_tap">Superfície detectada! Toque na tela para posicionar o robô.</string>
+    <string name="ar_hint_placed">Robô posicionado. Use os botões abaixo.</string>
+
+    <string name="control_walk">Andar</string>
+    <string name="control_stop">Parar</string>
+    <string name="control_jump">Pular</string>
+    <string name="control_turn">Girar</string>
+    <string name="control_replace">Recolocar</string>
+
+    <string name="viewer_hint">Arraste para orbitar • Pinça para zoom • Botões movem o robô</string>
+    <string name="viewer_title">Robô 3D (modo sem AR)</string>
+</resources>

@@ -45,7 +45,7 @@ fun AppRoot() {
 
 @Composable
 private fun HomeScreen(onOpenAr: () -> Unit, onOpenViewer: () -> Unit) {
-    val arStatus by rememberArCoreAvailability()
+    val arStatus = rememberArCoreAvailability()
 
     val arEnabled: Boolean
     val statusText: String

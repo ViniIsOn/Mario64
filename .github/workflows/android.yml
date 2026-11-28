@@ -32,8 +32,6 @@ jobs:
 
       - name: Diagnostics on failure
         if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           {
@@ -44,24 +42,20 @@ jobs:
             tail -n 200 build_output.log
           } > diag.txt
           cat diag.txt >> "$GITHUB_STEP_SUMMARY"
-          python3 - <<'PY' > payload.json
-          import json
-          text = open("diag.txt").read()[:60000]
-          print(json.dumps({
-              "name": "Gradle diagnostics",
-              "head_sha": "__SHA__",
-              "status": "completed",
-              "conclusion": "failure",
-              "output": {
-                  "title": "Gradle build log (falha)",
-                  "summary": "Linhas de erro + fim do log do build que falhou",
-                  "text": text
-              }
-          }))
-          PY
-          SHA="${{ github.sha }}"
-          sed -i "s/__SHA__/$SHA/" payload.json
-          gh api -X POST "repos/${{ github.repository }}/check-runs" --input payload.json || true
+          # Emite ate 10 linhas de erro como anotacoes do job (legiveis via API).
+          grep -E "^e: |error:|What went wrong|Execution failed|Caused by|^FAILURE" build_output.log | head -n 10 > errlines.txt || true
+          n=0
+          while IFS= read -r line; do
+            n=$((n+1))
+            clean=$(printf '%s' "$line" | tr -d '\r' | sed 's/%/%25/g')
+            printf '::error title=gradle-err-%d::%.900s\n' "$n" "$clean"
+          done < errlines.txt
+          if [ "$n" -eq 0 ]; then
+            tail -n 10 build_output.log | while IFS= read -r line; do
+              clean=$(printf '%s' "$line" | tr -d '\r' | sed 's/%/%25/g')
+              printf '::error title=gradle-tail::%.900s\n' "$clean"
+            done
+          fi
 
       - name: Upload build log
         if: failure()
